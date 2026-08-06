@@ -33,8 +33,6 @@ yarn build
     - Click **Save**.
 
 6. Add Datastore configuration.
-
-    Note that this configuration can be left empty, in that case all users will have the **Complete** / **Incomplete** and **Transfer** buttons hidden. Otherwise:
     - Identify and get the UID(s) of user roles allowed to:
         - **Complete** / **Incomplete** enrollments.
         - **Transfer** enrollments.
@@ -42,7 +40,7 @@ yarn build
 
     - Open **Datastore Management**.
     - Click **New Namespace**, for Namespace use "ocba-capture-plugin" and "settings" as the key.
-    - Add a JSON object like this:
+    - Add a JSON object like this for "settings":
         ```json
         {
             "allowedReopenRoles": ["userRoleId1",...],
@@ -50,6 +48,13 @@ yarn build
         }
         ```
     - Optionally, you can limit the sharing settings of the namespace for "All users" to read only to avoid unintended users changing the allowed roles.
+
+
+    Note that if the "settings" configuration is left empty, all users will have the **Complete** / **Incomplete** and **Transfer** buttons hidden. 
+    The same will happen if the datastore namespace or key is not created.
+    Finally, if a user cant read the datastore due to sharing settings restrictions the plugin will also hide the buttons.
+    This is done to avoid showing the buttons to potentially restricted users until the configuration is fixed.  
+
 
 ## Development
 
