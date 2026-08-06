@@ -41,10 +41,6 @@ export default function Plugin(_props: EnrollmentPluginProps) {
     useEffect(() => {
         const parentDocument = getParentDocument();
 
-        if (!isReady) {
-            return;
-        }
-
         const reopenSelectors = [
             'data-test="widget-enrollment-actions-incomplete"',
             'data-test="widget-enrollment-actions-complete"',
@@ -70,12 +66,13 @@ export default function Plugin(_props: EnrollmentPluginProps) {
         };
     }, [isReady, canReopen, canTransfer]);
 
-    if (error) {
-        console.error(
-            `Error loading plugin configuration: ${error.message}. Details: ${JSON.stringify(error.details)}`,
-        );
-        return null;
-    }
+    useEffect(() => {
+        if (error) {
+            console.error(
+                `Error loading plugin configuration: ${error.message}. Details: ${JSON.stringify(error.details)}`,
+            );
+        }
+    }, [error]);
 
     return null;
 }
@@ -91,9 +88,13 @@ function getParentDocument(): Document {
 function hideAction(selectors: string[], parentDocument: Document, canDoAction: boolean) {
     selectors.forEach((selector) => {
         const item = parentDocument.querySelector<HTMLElement>(`[${selector}]`);
+        if (!item) return;
 
-        if (item && !canDoAction) {
-            item.style.display = "none";
+        const targetDisplayState = canDoAction ? "" : "none";
+        if (item.style.display === targetDisplayState) {
+            return;
         }
+
+        item.style.display = targetDisplayState;
     });
 }
