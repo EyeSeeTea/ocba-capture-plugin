@@ -77,7 +77,7 @@ describe("Plugin", () => {
     const renderPlugin = () => render(<Plugin {...mockProps} />);
 
     const triggerObserver = () => {
-        const observer = observerInstances[0];
+        const observer = observerInstances[observerInstances.length - 1];
 
         if (!observer) {
             throw new Error("Expected MutationObserver instance to exist");
@@ -191,5 +191,76 @@ describe("Plugin", () => {
             });
             consoleErrorSpy.mockRestore();
         }
+    });
+
+    it("hides all actions when the data query fails", () => {
+        const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+        mockUseDataQueryReturn = {
+            loading: false,
+            error: {
+                message: "Failed to load datastore settings",
+                details: { code: "DATASOURCE_NOT_CONFIGURED" },
+            },
+            data: undefined,
+        };
+
+        const incomplete = createElement("widget-enrollment-actions-incomplete");
+        const complete = createElement("widget-enrollment-actions-complete");
+        const transfer = createElement("widget-enrollment-actions-transfer");
+
+        const { unmount } = renderPlugin();
+
+        triggerObserver();
+
+        expect(incomplete.style.display).toBe("none");
+        expect(complete.style.display).toBe("none");
+        expect(transfer.style.display).toBe("none");
+
+        consoleErrorSpy.mockRestore();
+        unmount();
+    });
+
+    it("applies datastore settings when the data becomes ready", () => {
+        mockUseDataQueryReturn = {
+            loading: true,
+            error: undefined,
+            data: undefined,
+        };
+
+        const incomplete = createElement("widget-enrollment-actions-incomplete");
+        const complete = createElement("widget-enrollment-actions-complete");
+        const transfer = createElement("widget-enrollment-actions-transfer");
+
+        const { rerender, unmount } = render(<Plugin {...mockProps} />);
+
+        triggerObserver();
+
+        expect(incomplete.style.display).toBe("none");
+        expect(complete.style.display).toBe("none");
+        expect(transfer.style.display).toBe("none");
+
+        mockUseDataQueryReturn = {
+            loading: false,
+            error: undefined,
+            data: {
+                currentUser: {
+                    id: "u1",
+                    username: "user",
+                    userRoles: [{ id: "transfer-role", name: "Transfer" }],
+                },
+                appSettings: {
+                    allowedReopenRoles: [],
+                    allowedTransferRoles: ["transfer-role"],
+                },
+            },
+        };
+
+        rerender(<Plugin {...mockProps} />);
+        triggerObserver();
+
+        expect(incomplete.style.display).toBe("none");
+        expect(complete.style.display).toBe("none");
+        expect(transfer.style.display).toBe("");
+        unmount();
     });
 });
