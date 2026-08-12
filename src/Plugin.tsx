@@ -16,11 +16,10 @@ export default function Plugin(_props: EnrollmentPluginProps) {
         },
     };
 
-    const { loading, error, data } = useDataQuery<PluginConfigQueryResult>(pluginConfigQuery);
+    const { error, data } = useDataQuery<PluginConfigQueryResult>(pluginConfigQuery);
 
     const currentUser = data?.currentUser;
     const appSettings = data?.appSettings;
-    const isReady = Boolean(!loading && data && currentUser && appSettings);
 
     const userRoleIds = currentUser?.userRoles.map((role) => role.id) ?? [];
     const allowedReopenRoles = appSettings?.allowedReopenRoles ?? [];
@@ -64,7 +63,7 @@ export default function Plugin(_props: EnrollmentPluginProps) {
         return () => {
             hideElementsObserver.disconnect();
         };
-    }, [isReady, canReopen, canTransfer]);
+    }, [canReopen, canTransfer]);
 
     useEffect(() => {
         if (error) {
