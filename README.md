@@ -53,8 +53,14 @@ yarn build
     Note that if the "settings" configuration is left empty, all users will have the **Complete** / **Incomplete** and **Transfer** buttons hidden. 
     The same will happen if the datastore namespace or key is not created.
     Finally, if a user cant read the datastore due to sharing settings restrictions the plugin will also hide the buttons.
-    This is done to avoid showing the buttons to potentially restricted users until the configuration is fixed.  
+    This is done to avoid showing the buttons to potentially restricted users until the configuration is fixed.
 
+7. Add plugin authority.
+    - DHIS2 users don't have access to most apps or plugins by default. To allow the plugin to work with all the intended users either:
+        - Create a new role and add it to the users
+        - Use an existing role for accessing Capture or similar purpose and add it there
+
+        The plugin authority is: "OCBA Capture Hide UI Elements app".
 
 ## Development
 
