@@ -1,5 +1,7 @@
 # ocba-capture-plugin
 
+This plugin hides the Complete/Incomplete and Transfer enrollment actions in DHIS2 Capture for users who are not explicitly allowed to perform them. This allowance is represented as membership to specific user roles and configured in the datastore.
+
 ## Prerequisites
 
 - Node.js >= v24
@@ -15,6 +17,47 @@ yarn install
 yarn build
 ```
 
+#### Install in DHIS2
+
+1. Build the plugin (`yarn build`) and upload `./build/bundle/OCBA Capture Hide UI Elements-VERSION.zip` to your DHIS2 instance (App Management -> Manual Install).
+2. Open **Tracker Plugin Configurator** (install from the App Hub, if not already installed).
+3. Go to **Dashboard -> Enrollment overview plugins**.
+4. Click **Add configuration** (repeat for each applicable program):
+    - **Program**: select the program
+    - Click **Next**
+
+5. Add the plugin for **Overview**, **New event** and **Edit event** (repeat for each view).
+    - Select the view to edit on the top center buttons.
+    - Click **Start**.
+    - In the right hand column click **Add** and select the plugin.
+    - Click **Save**.
+
+6. Add Datastore configuration.
+    - Identify and get the UID(s) of user roles allowed to:
+        - **Complete** / **Incomplete** enrollments.
+        - **Transfer** enrollments.
+        - Keep in mind that its possible to only set roles for one of the actions and left the other empty if this fits your case.
+
+    - Open **Datastore Management**.
+    - Click **New Namespace**, for Namespace use "ocba-capture-plugin" and "settings" as the key.
+    - Add a JSON object like this for "settings":
+        ```json
+        {
+            "allowedReopenRoles": ["userRoleId1",...],
+            "allowedTransferRoles": ["userRoleId2",...]
+        }
+        ```
+    - Optionally, you can limit the sharing settings of the namespace for "All users" to read only to avoid unintended users changing the allowed roles.
+
+
+    Note that if the "settings" configuration is left empty, all users will have the **Complete** / **Incomplete** and **Transfer** buttons hidden. 
+    The same will happen if the datastore namespace or key is not created.
+    Finally, if a user cant read the datastore due to sharing settings restrictions the plugin will also hide the buttons.
+    This is done to avoid showing the buttons to potentially restricted users until the configuration is fixed.  
+
+
 ## Development
 
 Use: `D2_PASSWORD={password} yarn deploy {instance_url} -u {user}` to build and deploy the plugin to the test DHIS2 instance.
+
+There is a issue with using Capture with non localhost http instances (no https causes a WebCrypto API issue). For testing use:`chromium --unsafely-treat-insecure-origin-as-secure=http://....` or setup a local proxy.
