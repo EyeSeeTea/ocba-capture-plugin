@@ -40,12 +40,9 @@ export default function Plugin(_props: EnrollmentPluginProps) {
     useEffect(() => {
         const parentDocument = getParentDocument();
 
-        const reopenSelectors = [
-            'data-test="widget-enrollment-actions-incomplete"',
-            'data-test="widget-enrollment-actions-complete"',
-        ];
+        const reopenSelectors = 'data-test="widget-enrollment-actions-incomplete"';
 
-        const transferSelectors = ['data-test="widget-enrollment-actions-transfer"'];
+        const transferSelectors = 'data-test="widget-enrollment-actions-transfer"';
 
         hideAction(reopenSelectors, parentDocument, canReopen);
         hideAction(transferSelectors, parentDocument, canTransfer);
@@ -84,16 +81,14 @@ function getParentDocument(): Document {
     return window.parent.document;
 }
 
-function hideAction(selectors: string[], parentDocument: Document, canDoAction: boolean) {
-    selectors.forEach((selector) => {
-        const item = parentDocument.querySelector<HTMLElement>(`[${selector}]`);
-        if (!item) return;
+function hideAction(selector: string, parentDocument: Document, canDoAction: boolean) {
+    const item = parentDocument.querySelector<HTMLElement>(`[${selector}]`);
+    if (!item) return;
 
-        const targetDisplayState = canDoAction ? "" : "none";
-        if (item.style.display === targetDisplayState) {
-            return;
-        }
+    const targetDisplayState = canDoAction ? "" : "none";
+    if (item.style.display === targetDisplayState) {
+        return;
+    }
 
-        item.style.display = targetDisplayState;
-    });
+    item.style.display = targetDisplayState;
 }
