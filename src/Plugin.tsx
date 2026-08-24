@@ -40,16 +40,16 @@ export default function Plugin(_props: EnrollmentPluginProps) {
     useEffect(() => {
         const parentDocument = getParentDocument();
 
-        const reopenSelectors = 'data-test="widget-enrollment-actions-incomplete"';
+        const reopenSelector = 'data-test="widget-enrollment-actions-incomplete"';
 
-        const transferSelectors = 'data-test="widget-enrollment-actions-transfer"';
+        const transferSelector = 'data-test="widget-enrollment-actions-transfer"';
 
-        hideAction(reopenSelectors, parentDocument, canReopen);
-        hideAction(transferSelectors, parentDocument, canTransfer);
+        hideAction(reopenSelector, parentDocument, canReopen);
+        hideAction(transferSelector, parentDocument, canTransfer);
 
         const hideElementsObserver = new MutationObserver(() => {
-            hideAction(reopenSelectors, parentDocument, canReopen);
-            hideAction(transferSelectors, parentDocument, canTransfer);
+            hideAction(reopenSelector, parentDocument, canReopen);
+            hideAction(transferSelector, parentDocument, canTransfer);
         });
 
         hideElementsObserver.observe(parentDocument.body, {

@@ -21,7 +21,7 @@ yarn build
 
 #### Install in DHIS2
 
-1. Build the plugin (`yarn build`) and upload `./build/bundle/OCBA Capture Hide UI Elements-VERSION.zip` to your DHIS2 instance (App Management -> Manual Install).
+1. Build the plugin (`yarn build`) and upload `./build/bundle/OCBA Capture Customize Layout Plugin-VERSION.zip` to your DHIS2 instance (App Management -> Manual Install).
 2. Open **Tracker Plugin Configurator** (install from the App Hub, if not already installed).
 3. Go to **Dashboard -> Enrollment overview plugins**.
 4. Click **Add configuration** (repeat for each applicable program):
@@ -62,7 +62,7 @@ yarn build
         - Create a new role and add it to the users
         - Use an existing role for accessing Capture or similar purpose and add it there
 
-        The plugin authority is: "OCBA Capture Hide UI Elements app".
+        The plugin authority is: "OCBA Capture Customize Layout Plugin app".
 
 ### Development
 
