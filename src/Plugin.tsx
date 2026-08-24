@@ -75,7 +75,7 @@ export default function Plugin(_props: EnrollmentPluginProps) {
 
 function getParentDocument(): Document {
     if (window.self === window.parent) {
-        throw new Error("ocba-capture-plugin must be rendered inside the Capture app");
+        throw new Error("ocba-capture-customise-layout-plugin must be rendered inside the Capture app");
     }
 
     return window.parent.document;

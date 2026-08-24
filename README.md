@@ -1,15 +1,17 @@
-# ocba-capture-plugin
+# OCBA Capture Plugins
 
-This plugin hides the Complete/Incomplete and Transfer enrollment actions in DHIS2 Capture for users who are not explicitly allowed to perform them. This allowance is represented as membership to specific user roles and configured in the datastore.
+## OCBA Capture Customize Layout Plugin
 
-## Prerequisites
+This plugin hides the Incomplete and Transfer enrollment actions in DHIS2 Capture for users who are not explicitly allowed to perform them. This allowance is represented as membership to specific user roles and configured in the datastore.
+
+### Prerequisites
 
 - Node.js >= v24
 - Yarn 4
 
-## Setup
+### Setup
 
-### Build the ZIP
+#### Build the ZIP
 
 ```sh
 nvm use
@@ -34,12 +36,12 @@ yarn build
 
 6. Add Datastore configuration.
     - Identify and get the UID(s) of user roles allowed to:
-        - **Complete** / **Incomplete** enrollments.
+        - **Incomplete** enrollments.
         - **Transfer** enrollments.
         - Keep in mind that its possible to only set roles for one of the actions and left the other empty if this fits your case.
 
     - Open **Datastore Management**.
-    - Click **New Namespace**, for Namespace use "ocba-capture-plugin" and "settings" as the key.
+    - Click **New Namespace**, for Namespace use "ocba-capture-customise-layout-plugin" and "settings" as the key.
     - Add a JSON object like this for "settings":
         ```json
         {
@@ -50,7 +52,7 @@ yarn build
     - Optionally, you can limit the sharing settings of the namespace for "All users" to read only to avoid unintended users changing the allowed roles.
 
 
-    Note that if the "settings" configuration is left empty, all users will have the **Complete** / **Incomplete** and **Transfer** buttons hidden. 
+    Note that if the "settings" configuration is left empty, all users will have the **Incomplete** and **Transfer** buttons hidden. 
     The same will happen if the datastore namespace or key is not created.
     Finally, if a user cant read the datastore due to sharing settings restrictions the plugin will also hide the buttons.
     This is done to avoid showing the buttons to potentially restricted users until the configuration is fixed.
@@ -62,7 +64,7 @@ yarn build
 
         The plugin authority is: "OCBA Capture Hide UI Elements app".
 
-## Development
+### Development
 
 Use: `D2_PASSWORD={password} yarn deploy {instance_url} -u {user}` to build and deploy the plugin to the test DHIS2 instance.
 

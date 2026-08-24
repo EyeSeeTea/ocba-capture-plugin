@@ -9727,9 +9727,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ocba-capture-plugin@workspace:.":
+"ocba-capture-customise-layout-plugin@workspace:.":
   version: 0.0.0-use.local
-  resolution: "ocba-capture-plugin@workspace:."
+  resolution: "ocba-capture-customise-layout-plugin@workspace:."
   dependencies:
     "@dhis2/app-runtime": "npm:^3.17.3"
     "@dhis2/cli-app-scripts": "npm:^12.11.0-alpha.1"

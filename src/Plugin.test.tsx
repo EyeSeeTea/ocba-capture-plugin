@@ -169,7 +169,9 @@ describe("Plugin", () => {
         });
 
         try {
-            expect(() => renderPlugin()).toThrow("ocba-capture-plugin must be rendered inside the Capture app");
+            expect(() => renderPlugin()).toThrow(
+                "ocba-capture-customise-layout-plugin must be rendered inside the Capture app",
+            );
         } finally {
             Object.defineProperty(window, "parent", {
                 configurable: true,
