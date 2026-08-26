@@ -105,18 +105,6 @@ describe("Plugin", () => {
         unmount();
     });
 
-    it("hides complete", () => {
-        const element = createElement("widget-enrollment-actions-complete");
-
-        const { unmount } = renderPlugin();
-
-        triggerObserver();
-
-        expect(element.style.display).toBe("none");
-
-        unmount();
-    });
-
     it("hides transfer", () => {
         const element = createElement("widget-enrollment-actions-transfer");
 
@@ -140,14 +128,12 @@ describe("Plugin", () => {
         };
 
         const element = createElement("widget-enrollment-actions-incomplete");
-        const element2 = createElement("widget-enrollment-actions-complete");
 
         const { unmount } = renderPlugin();
 
         triggerObserver();
 
         expect(element.style.display).not.toBe("none");
-        expect(element2.style.display).not.toBe("none");
 
         unmount();
     });
@@ -183,7 +169,9 @@ describe("Plugin", () => {
         });
 
         try {
-            expect(() => renderPlugin()).toThrow("ocba-capture-plugin must be rendered inside the Capture app");
+            expect(() => renderPlugin()).toThrow(
+                "ocba-capture-customise-layout-plugin must be rendered inside the Capture app",
+            );
         } finally {
             Object.defineProperty(window, "parent", {
                 configurable: true,
@@ -205,7 +193,6 @@ describe("Plugin", () => {
         };
 
         const incomplete = createElement("widget-enrollment-actions-incomplete");
-        const complete = createElement("widget-enrollment-actions-complete");
         const transfer = createElement("widget-enrollment-actions-transfer");
 
         const { unmount } = renderPlugin();
@@ -213,7 +200,6 @@ describe("Plugin", () => {
         triggerObserver();
 
         expect(incomplete.style.display).toBe("none");
-        expect(complete.style.display).toBe("none");
         expect(transfer.style.display).toBe("none");
 
         consoleErrorSpy.mockRestore();
@@ -228,7 +214,6 @@ describe("Plugin", () => {
         };
 
         const incomplete = createElement("widget-enrollment-actions-incomplete");
-        const complete = createElement("widget-enrollment-actions-complete");
         const transfer = createElement("widget-enrollment-actions-transfer");
 
         const { rerender, unmount } = render(<Plugin {...mockProps} />);
@@ -236,7 +221,6 @@ describe("Plugin", () => {
         triggerObserver();
 
         expect(incomplete.style.display).toBe("none");
-        expect(complete.style.display).toBe("none");
         expect(transfer.style.display).toBe("none");
 
         mockUseDataQueryReturn = {
@@ -259,7 +243,6 @@ describe("Plugin", () => {
         triggerObserver();
 
         expect(incomplete.style.display).toBe("none");
-        expect(complete.style.display).toBe("none");
         expect(transfer.style.display).toBe("");
         unmount();
     });

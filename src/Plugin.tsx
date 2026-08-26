@@ -40,19 +40,16 @@ export default function Plugin(_props: EnrollmentPluginProps) {
     useEffect(() => {
         const parentDocument = getParentDocument();
 
-        const reopenSelectors = [
-            'data-test="widget-enrollment-actions-incomplete"',
-            'data-test="widget-enrollment-actions-complete"',
-        ];
+        const reopenSelector = 'data-test="widget-enrollment-actions-incomplete"';
 
-        const transferSelectors = ['data-test="widget-enrollment-actions-transfer"'];
+        const transferSelector = 'data-test="widget-enrollment-actions-transfer"';
 
-        hideAction(reopenSelectors, parentDocument, canReopen);
-        hideAction(transferSelectors, parentDocument, canTransfer);
+        hideAction(reopenSelector, parentDocument, canReopen);
+        hideAction(transferSelector, parentDocument, canTransfer);
 
         const hideElementsObserver = new MutationObserver(() => {
-            hideAction(reopenSelectors, parentDocument, canReopen);
-            hideAction(transferSelectors, parentDocument, canTransfer);
+            hideAction(reopenSelector, parentDocument, canReopen);
+            hideAction(transferSelector, parentDocument, canTransfer);
         });
 
         hideElementsObserver.observe(parentDocument.body, {
@@ -78,22 +75,20 @@ export default function Plugin(_props: EnrollmentPluginProps) {
 
 function getParentDocument(): Document {
     if (window.self === window.parent) {
-        throw new Error("ocba-capture-plugin must be rendered inside the Capture app");
+        throw new Error("ocba-capture-customise-layout-plugin must be rendered inside the Capture app");
     }
 
     return window.parent.document;
 }
 
-function hideAction(selectors: string[], parentDocument: Document, canDoAction: boolean) {
-    selectors.forEach((selector) => {
-        const item = parentDocument.querySelector<HTMLElement>(`[${selector}]`);
-        if (!item) return;
+function hideAction(selector: string, parentDocument: Document, canDoAction: boolean) {
+    const item = parentDocument.querySelector<HTMLElement>(`[${selector}]`);
+    if (!item) return;
 
-        const targetDisplayState = canDoAction ? "" : "none";
-        if (item.style.display === targetDisplayState) {
-            return;
-        }
+    const targetDisplayState = canDoAction ? "" : "none";
+    if (item.style.display === targetDisplayState) {
+        return;
+    }
 
-        item.style.display = targetDisplayState;
-    });
+    item.style.display = targetDisplayState;
 }
