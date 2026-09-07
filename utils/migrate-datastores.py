@@ -41,10 +41,15 @@ Examples:
     python3 migrate-datastores.py migrate \\
         --source-url https://source.instance.org --source-auth admin:district \\
         --dest-url https://dest.instance.org --dest-auth admin:district
+
+'import' and 'migrate' can target several destinations at once (same
+credentials for all): repeat --url / --dest-url, or point --urls-file /
+--dest-urls-file at a file with one base URL per line (# comments allowed).
 """
 
 import argparse
 import base64
+import copy
 import json
 import sys
 import urllib.error
@@ -101,12 +106,18 @@ def parse_args():
     import_parser.add_argument(
         "--input", required=True, help="Path of the JSON file to read (as written by 'export')"
     )
-    import_parser.add_argument(
-        "--url", required=True, help="Base URL of the destination DHIS2 server"
+    import_dest = import_parser.add_mutually_exclusive_group(required=True)
+    import_dest.add_argument(
+        "--url", action="append", dest="urls", metavar="URL",
+        help="Base URL of a destination DHIS2 server (repeat for several)",
+    )
+    import_dest.add_argument(
+        "--urls-file",
+        help="File with one destination base URL per line (# comments allowed)",
     )
     import_parser.add_argument(
         "--auth", required=True, type=parse_auth, metavar="USERNAME:PASSWORD",
-        help="Credentials for the destination server",
+        help="Credentials for the destination server(s)",
     )
     import_parser.add_argument(
         "--dry-run", action="store_true",
@@ -124,12 +135,18 @@ def parse_args():
         "--source-auth", required=True, type=parse_auth, metavar="USERNAME:PASSWORD",
         help="Credentials for the source server",
     )
-    migrate_parser.add_argument(
-        "--dest-url", required=True, help="Base URL of the destination DHIS2 server"
+    migrate_dest = migrate_parser.add_mutually_exclusive_group(required=True)
+    migrate_dest.add_argument(
+        "--dest-url", action="append", dest="dest_urls", metavar="URL",
+        help="Base URL of a destination DHIS2 server (repeat for several)",
+    )
+    migrate_dest.add_argument(
+        "--dest-urls-file",
+        help="File with one destination base URL per line (# comments allowed)",
     )
     migrate_parser.add_argument(
         "--dest-auth", required=True, type=parse_auth, metavar="USERNAME:PASSWORD",
-        help="Credentials for the destination server",
+        help="Credentials for the destination server(s)",
     )
     migrate_parser.add_argument(
         "--dry-run", action="store_true",
@@ -294,6 +311,39 @@ def collect_from_file(path):
     return entries
 
 
+def read_urls_file(path):
+    urls = []
+    with open(path, encoding="utf-8") as handle:
+        for raw in handle:
+            line = raw.strip()
+            if line and not line.startswith("#"):
+                urls.append(line)
+    return urls
+
+
+def resolve_destinations(urls, urls_file):
+    """Return the list of destination base URLs from either --url (repeated) or
+    a --urls-file, raising RuntimeError if the result is empty."""
+    destinations = read_urls_file(urls_file) if urls_file else list(urls or [])
+    if not destinations:
+        source = urls_file if urls_file else "the given --url option(s)"
+        raise RuntimeError(f"no destination URLs found in {source}")
+    return destinations
+
+
+def apply_to_destinations(destinations, auth, entries, dry_run):
+    exit_code = 0
+    for index, base_url in enumerate(destinations):
+        if len(destinations) > 1:
+            if index > 0:
+                print()
+            print(f"=== destination: {base_url} ===")
+        # Each destination gets its own copy: the plugin "source" rewrite mutates
+        # the entry values in place, and the host differs per destination.
+        exit_code |= apply_to_instance(base_url, auth, copy.deepcopy(entries), dry_run)
+    return exit_code
+
+
 def apply_to_instance(base_url, auth, entries, dry_run):
     exit_code = 0
 
@@ -337,6 +387,7 @@ def cmd_export(args):
 
 def cmd_import(args):
     try:
+        destinations = resolve_destinations(args.urls, args.urls_file)
         entries = collect_from_file(args.input)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"[ERROR] {error}", file=sys.stderr)
@@ -344,12 +395,17 @@ def cmd_import(args):
     if not entries:
         print("[ERROR] no managed datastore entries found in the input file", file=sys.stderr)
         return 1
-    return apply_to_instance(args.url, args.auth, entries, args.dry_run)
+    return apply_to_destinations(destinations, args.auth, entries, args.dry_run)
 
 
 def cmd_migrate(args):
+    try:
+        destinations = resolve_destinations(args.dest_urls, args.dest_urls_file)
+    except (OSError, RuntimeError) as error:
+        print(f"[ERROR] {error}", file=sys.stderr)
+        return 1
     entries, exit_code = collect_from_instance(args.source_url, args.source_auth)
-    exit_code |= apply_to_instance(args.dest_url, args.dest_auth, entries, args.dry_run)
+    exit_code |= apply_to_destinations(destinations, args.dest_auth, entries, args.dry_run)
     return exit_code
 
 
