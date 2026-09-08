@@ -73,12 +73,13 @@ To assist deploying the plugin to multiple instances without repeating the **Tra
 - Export (instance -> file) then Import (file -> instance(s)): use this when the source and destination cannot reach each other directly (behind a VPN, not exposed to the internet, ...).
 
 Please note that:
-- The user still needs to install the plugin and Tracker Plugin Configurator app.
+- The user still needs to install the Tracker Plugin Configurator app (the plugin itself can be installed with `--install-zip`, see below).
 - The script does not update the namespace sharing settings.
 - The destination instance(s) Tracker Plugin Configurator settings will be overwritten.
 - `--dry-run` reports what would be written to URL destinations without touching them.
 - Multiple destinations can be specified either via repeated `--dest` options or via `--dest-file FILE` where `FILE` contains one URL (or file path) per line and allows skipping lines by adding a `#` at the start.
 - `--source-auth` / `--dest-auth` (`username:password`) are only required when the corresponding side is a URL.
+- `--install-zip PATH` uploads a plugin build ZIP to each URL destination (`POST /api/apps`) before writing the datastore, so the plugin app is in place before the config that references it. The destination credentials need the authority to manage apps.
 - The script has a `--help` option explaining how to use it: `python3 migrate-datastores.py --help`.
 
 
@@ -99,6 +100,14 @@ python3 migrate-datastores.py \
 python3 migrate-datastores.py \
     --source datastore-export.json \
     --dest https://dest.instance.org --dest-auth admin:district
+```
+
+```sh
+# Migrate and also install the plugin build on the destination(s)
+python3 migrate-datastores.py \
+    --source https://source.instance.org --source-auth admin:district \
+    --dest https://dest.instance.org --dest-auth admin:district \
+    --install-zip "build/bundle/OCBA Capture Customize Layout Plugin-1.0.0.zip"
 ```
 
 ### Development

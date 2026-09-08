@@ -30,6 +30,10 @@ https://) or a path to a JSON file. The same command covers every case:
 Several destinations (same credentials) can be given by repeating --dest, or via
 --dest-file with one URL or path per line ('#' comments allowed).
 
+--install-zip PATH uploads an app/plugin build ZIP to each URL destination
+(POST /api/apps) before the datastore entries are written, so the plugin app is
+in place before the config that references it.
+
 Writing a datastore key creates it if missing and overwrites it otherwise; the
 capture namespace needs a superuser account. The capture layout entries
 reference the plugin by an absolute URL whose host is rewritten to each
@@ -40,10 +44,12 @@ import argparse
 import base64
 import copy
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 DATASTORE_ENTRIES = [
     ("ocba-capture-customise-layout-plugin", "settings"),
@@ -93,6 +99,10 @@ def parse_args():
         help="Credentials for URL destinations (required when any --dest is a URL)",
     )
     parser.add_argument(
+        "--install-zip", metavar="PATH",
+        help="App/plugin build ZIP to install on each URL destination before writing the datastore",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true",
         help="For URL destinations, report what would be written without touching them",
     )
@@ -105,11 +115,15 @@ def is_url(value):
 
 # --- HTTP -------------------------------------------------------------------
 
-def build_request(url, auth, method, data=None):
+def auth_header(auth):
     username, password = auth
     token = base64.b64encode(f"{username}:{password}".encode()).decode()
+    return f"Basic {token}"
+
+
+def build_request(url, auth, method, data=None):
     headers = {
-        "Authorization": f"Basic {token}",
+        "Authorization": auth_header(auth),
         "Accept": "application/json",
         "X-Requested-With": "XMLHttpRequest",
     }
@@ -120,15 +134,37 @@ def build_request(url, auth, method, data=None):
     return urllib.request.Request(url, data=body, headers=headers, method=method)
 
 
+def multipart_file_body(field_name, filename, content, content_type="application/octet-stream"):
+    """Encode a single-file multipart/form-data body. Returns (content_type_header, body)."""
+    boundary = "----migrate-datastores-" + uuid.uuid4().hex
+    body = b"".join([
+        f"--{boundary}\r\n".encode(),
+        f'Content-Disposition: form-data; name="{field_name}"; filename="{filename}"\r\n'.encode(),
+        f"Content-Type: {content_type}\r\n\r\n".encode(),
+        content,
+        f"\r\n--{boundary}--\r\n".encode(),
+    ])
+    return f"multipart/form-data; boundary={boundary}", body
+
+
 def send(request):
     try:
         with urllib.request.urlopen(request) as response:
-            raw = response.read().decode()
-            return response.status, (json.loads(raw) if raw else None)
+            return response.status, decode_body(response.read())
     except urllib.error.HTTPError as error:
-        return error.code, error.read().decode()
+        return error.code, decode_body(error.read())
     except urllib.error.URLError as error:
         return 0, f"could not reach {request.full_url}: {error.reason}"
+
+
+def decode_body(raw):
+    text = raw.decode(errors="replace")
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
 
 
 def datastore_url(base_url, namespace, key):
@@ -193,7 +229,7 @@ def resolve_destinations(dests, dest_file):
     return destinations
 
 
-def apply_to_destinations(destinations, auth, entries, dry_run):
+def apply_to_destinations(destinations, auth, entries, dry_run, install_zip=None):
     exit_code = 0
     for index, dest in enumerate(destinations):
         if len(destinations) > 1:
@@ -203,15 +239,17 @@ def apply_to_destinations(destinations, auth, entries, dry_run):
         # Each destination gets its own copy: the plugin "source" rewrite mutates
         # the entry values in place and the host differs per destination.
         try:
-            exit_code |= write_dest(dest, auth, copy.deepcopy(entries), dry_run)
+            exit_code |= write_dest(dest, auth, copy.deepcopy(entries), dry_run, install_zip)
         except (OSError, RuntimeError) as error:
             print(f"[ERROR] {error}", file=sys.stderr)
             exit_code = 1
     return exit_code
 
 
-def write_dest(dest, auth, entries, dry_run):
+def write_dest(dest, auth, entries, dry_run, install_zip=None):
     if not is_url(dest):
+        if install_zip:
+            print(f"[SKIP]  {os.path.basename(install_zip)}: cannot install an app to a file destination")
         if dry_run:
             print(f"[DRY]   would write {len(entries)} entries to {dest}")
             return 0
@@ -222,6 +260,9 @@ def write_dest(dest, auth, entries, dry_run):
         return 0
 
     exit_code = 0
+    if install_zip:
+        exit_code |= install_app(dest, auth, install_zip, dry_run)
+
     if any(label.startswith("capture/") for label in entries):
         try:
             ensure_capture_data_entry_forms(dest, auth, dry_run)
@@ -286,6 +327,34 @@ def write_entry(base_url, auth, namespace, key, value):
     raise RuntimeError(f"failed to write {namespace}/{key} to destination (HTTP {status}): {payload}")
 
 
+def install_app(base_url, auth, zip_path, dry_run):
+    """Upload an app/plugin build ZIP to a DHIS2 instance (POST /api/apps)."""
+    name = os.path.basename(zip_path)
+    if dry_run:
+        print(f"[DRY]   {name}: would be installed on {base_url}")
+        return 0
+
+    with open(zip_path, "rb") as handle:
+        content = handle.read()
+    content_type, body = multipart_file_body("file", name, content, "application/zip")
+    request = urllib.request.Request(
+        f"{base_url.rstrip('/')}/api/apps",
+        data=body,
+        headers={
+            "Authorization": auth_header(auth),
+            "Accept": "application/json",
+            "Content-Type": content_type,
+        },
+        method="POST",
+    )
+    status, payload = send(request)
+    if status in (200, 201, 204):
+        print(f"[OK]    {name}: installed on {base_url}")
+        return 0
+    print(f"[ERROR] {name}: install failed (HTTP {status}): {payload}", file=sys.stderr)
+    return 1
+
+
 def rewrite_plugin_sources(value, base_url):
     """Point every plugin "source" URL at base_url's host.
 
@@ -337,17 +406,22 @@ def main():
     if any(is_url(dest) for dest in destinations) and args.dest_auth is None:
         print("[ERROR] --dest-auth is required when a destination is a URL", file=sys.stderr)
         return 1
+    if args.install_zip and not os.path.isfile(args.install_zip):
+        print(f"[ERROR] --install-zip: file not found: {args.install_zip}", file=sys.stderr)
+        return 1
 
     try:
         entries, exit_code = read_source(args.source, args.source_auth)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"[ERROR] {error}", file=sys.stderr)
         return 1
-    if not entries:
+    if not entries and not args.install_zip:
         print("[ERROR] no managed datastore entries found in the source", file=sys.stderr)
         return 1
 
-    exit_code |= apply_to_destinations(destinations, args.dest_auth, entries, args.dry_run)
+    exit_code |= apply_to_destinations(
+        destinations, args.dest_auth, entries, args.dry_run, args.install_zip
+    )
     return exit_code
 
 
