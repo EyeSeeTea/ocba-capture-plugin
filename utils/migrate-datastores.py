@@ -1,50 +1,39 @@
 #!/usr/bin/env python3
-"""Migrate the OCBA Capture Customize Layout Plugin datastore configuration
-between DHIS2 instances.
+"""Copy the OCBA Capture Customize Layout Plugin datastore configuration
+between DHIS2 instances and/or JSON files.
 
-It handles these datastore entries:
+Managed datastore entries:
 
     - ocba-capture-customise-layout-plugin/settings
     - capture/enrollmentEventEditLayout
     - capture/enrollmentEventNewLayout
     - capture/enrollmentOverviewLayout
 
-Writing a key creates it if missing and overwrites it otherwise. Note that the
-capture datastore needs a superuser account to be able to write to it.
+--source and --dest are each either a DHIS2 base URL (starts with http:// or
+https://) or a path to a JSON file. The same command covers every case:
 
-Three subcommands:
+    # migrate: instance -> instance
+    migrate-datastores.py \\
+        --source https://src --source-auth admin:district \\
+        --dest https://dst --dest-auth admin:district
 
-    export    Read the entries from an instance into a JSON file.
-    import    Write the entries from a JSON file into an instance.
-    migrate   Read from a source instance and write to a destination instance
-              in one step (no file involved).
+    # export: instance -> file
+    migrate-datastores.py \\
+        --source https://src --source-auth admin:district \\
+        --dest datastore-export.json
 
-Use export + import when the source and the destination cannot reach each other
-directly (behind a VPN, not exposed to the internet, ...): run export where the
-source is reachable, move the JSON file, then run import where the destination
-is reachable.
+    # import: file -> instance(s)   (when src and dst can't reach each other)
+    migrate-datastores.py \\
+        --source datastore-export.json \\
+        --dest https://dst --dest-auth admin:district
 
-The capture layout entries reference the plugin by an absolute URL whose host is
-the instance the config was created on. On 'import' and 'migrate' that host is
-rewritten to the destination host.
+Several destinations (same credentials) can be given by repeating --dest, or via
+--dest-file with one URL or path per line ('#' comments allowed).
 
-Examples:
-
-    python3 migrate-datastores.py export \\
-        --url https://source.instance.org --auth admin:district \\
-        --output datastore-export.json
-
-    python3 migrate-datastores.py import \\
-        --input datastore-export.json \\
-        --url https://dest.instance.org --auth admin:district
-
-    python3 migrate-datastores.py migrate \\
-        --source-url https://source.instance.org --source-auth admin:district \\
-        --dest-url https://dest.instance.org --dest-auth admin:district
-
-'import' and 'migrate' can target several destinations at once (same
-credentials for all): repeat --url / --dest-url, or point --urls-file /
---dest-urls-file at a file with one base URL per line (# comments allowed).
+Writing a datastore key creates it if missing and overwrites it otherwise; the
+capture namespace needs a superuser account. The capture layout entries
+reference the plugin by an absolute URL whose host is rewritten to each
+destination instance's host on write.
 """
 
 import argparse
@@ -63,9 +52,9 @@ DATASTORE_ENTRIES = [
     ("capture", "enrollmentOverviewLayout"),
 ]
 
-CAPTURE_DATA_ENTRY_FORMS_KEY = ("capture", "dataEntryForms")
+MANAGED_LABELS = [f"{namespace}/{key}" for namespace, key in DATASTORE_ENTRIES]
 
-DEFAULT_EXPORT_FILE = "datastore-export.json"
+CAPTURE_DATA_ENTRY_FORMS_KEY = ("capture", "dataEntryForms")
 
 
 def parse_auth(value):
@@ -82,80 +71,39 @@ def parse_args():
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    export_parser = subparsers.add_parser(
-        "export", help="Read the entries from an instance into a JSON file"
+    parser.add_argument(
+        "--source", required=True, metavar="URL_OR_FILE",
+        help="DHIS2 base URL or JSON file to read the datastore entries from",
     )
-    export_parser.add_argument(
-        "--url", required=True, help="Base URL of the source DHIS2 server"
+    parser.add_argument(
+        "--source-auth", type=parse_auth, metavar="USERNAME:PASSWORD",
+        help="Credentials for --source (required when it is a URL)",
     )
-    export_parser.add_argument(
-        "--auth", required=True, type=parse_auth, metavar="USERNAME:PASSWORD",
-        help="Credentials for the source server",
+    dest_group = parser.add_mutually_exclusive_group(required=True)
+    dest_group.add_argument(
+        "--dest", action="append", dest="dests", metavar="URL_OR_FILE",
+        help="DHIS2 base URL or JSON file to write to (repeat for several)",
     )
-    export_parser.add_argument(
-        "--output", default=DEFAULT_EXPORT_FILE,
-        help="Path of the JSON file to write (default: %(default)s)",
+    dest_group.add_argument(
+        "--dest-file", metavar="FILE",
+        help="File with one destination URL or path per line ('#' comments allowed)",
     )
-    export_parser.set_defaults(func=cmd_export)
-
-    import_parser = subparsers.add_parser(
-        "import", help="Write the entries from a JSON file into an instance"
+    parser.add_argument(
+        "--dest-auth", type=parse_auth, metavar="USERNAME:PASSWORD",
+        help="Credentials for URL destinations (required when any --dest is a URL)",
     )
-    import_parser.add_argument(
-        "--input", required=True, help="Path of the JSON file to read (as written by 'export')"
-    )
-    import_dest = import_parser.add_mutually_exclusive_group(required=True)
-    import_dest.add_argument(
-        "--url", action="append", dest="urls", metavar="URL",
-        help="Base URL of a destination DHIS2 server (repeat for several)",
-    )
-    import_dest.add_argument(
-        "--urls-file",
-        help="File with one destination base URL per line (# comments allowed)",
-    )
-    import_parser.add_argument(
-        "--auth", required=True, type=parse_auth, metavar="USERNAME:PASSWORD",
-        help="Credentials for the destination server(s)",
-    )
-    import_parser.add_argument(
+    parser.add_argument(
         "--dry-run", action="store_true",
-        help="Report which namespace/key entries would be written, without touching the destination",
+        help="For URL destinations, report what would be written without touching them",
     )
-    import_parser.set_defaults(func=cmd_import)
-
-    migrate_parser = subparsers.add_parser(
-        "migrate", help="Read from a source instance and write to a destination instance"
-    )
-    migrate_parser.add_argument(
-        "--source-url", required=True, help="Base URL of the source DHIS2 server"
-    )
-    migrate_parser.add_argument(
-        "--source-auth", required=True, type=parse_auth, metavar="USERNAME:PASSWORD",
-        help="Credentials for the source server",
-    )
-    migrate_dest = migrate_parser.add_mutually_exclusive_group(required=True)
-    migrate_dest.add_argument(
-        "--dest-url", action="append", dest="dest_urls", metavar="URL",
-        help="Base URL of a destination DHIS2 server (repeat for several)",
-    )
-    migrate_dest.add_argument(
-        "--dest-urls-file",
-        help="File with one destination base URL per line (# comments allowed)",
-    )
-    migrate_parser.add_argument(
-        "--dest-auth", required=True, type=parse_auth, metavar="USERNAME:PASSWORD",
-        help="Credentials for the destination server(s)",
-    )
-    migrate_parser.add_argument(
-        "--dry-run", action="store_true",
-        help="Report which namespace/key entries would be written, without touching the destination",
-    )
-    migrate_parser.set_defaults(func=cmd_migrate)
-
     return parser.parse_args()
 
+
+def is_url(value):
+    return value.startswith(("http://", "https://"))
+
+
+# --- HTTP -------------------------------------------------------------------
 
 def build_request(url, auth, method, data=None):
     username, password = auth
@@ -178,8 +126,7 @@ def send(request):
             raw = response.read().decode()
             return response.status, (json.loads(raw) if raw else None)
     except urllib.error.HTTPError as error:
-        raw = error.read().decode()
-        return error.code, raw
+        return error.code, error.read().decode()
     except urllib.error.URLError as error:
         return 0, f"could not reach {request.full_url}: {error.reason}"
 
@@ -188,14 +135,117 @@ def datastore_url(base_url, namespace, key):
     return f"{base_url.rstrip('/')}/api/dataStore/{namespace}/{key}"
 
 
-def fetch_entry(base_url, auth, namespace, key):
-    url = datastore_url(base_url, namespace, key)
-    status, payload = send(build_request(url, auth, "GET"))
-    if status == 200:
-        return payload
-    if status == 404:
-        return None
-    raise RuntimeError(f"failed to read {namespace}/{key} (HTTP {status}): {payload}")
+# --- reading --------------------------------------------------------------
+
+def read_source(source, auth):
+    """Read the managed entries from an instance URL or a JSON file.
+
+    Returns (entries, exit_code) where entries maps "namespace/key" to its
+    value."""
+    if is_url(source):
+        return read_from_instance(source, auth)
+    return read_from_file(source), 0
+
+
+def read_from_instance(base_url, auth):
+    entries = {}
+    exit_code = 0
+    for namespace, key in DATASTORE_ENTRIES:
+        label = f"{namespace}/{key}"
+        status, payload = send(build_request(datastore_url(base_url, namespace, key), auth, "GET"))
+        if status == 200:
+            entries[label] = payload
+            print(f"[OK]    {label}: read from {base_url}")
+        elif status == 404:
+            print(f"[SKIP]  {label}: not found on source")
+        else:
+            print(f"[ERROR] {label}: failed to read (HTTP {status}): {payload}", file=sys.stderr)
+            exit_code = 1
+    return entries, exit_code
+
+
+def read_from_file(path):
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise RuntimeError(f"{path}: expected a JSON object keyed by 'namespace/key'")
+    entries = {}
+    for label, value in data.items():
+        if label in MANAGED_LABELS:
+            entries[label] = value
+        else:
+            print(f"[SKIP]  {label}: not a managed datastore entry")
+    return entries
+
+
+# --- writing -------------------------------------------------------------
+
+def resolve_destinations(dests, dest_file):
+    """Return the list of destinations from --dest (repeated) or --dest-file."""
+    if dest_file:
+        with open(dest_file, encoding="utf-8") as handle:
+            lines = (line.strip() for line in handle)
+            destinations = [line for line in lines if line and not line.startswith("#")]
+    else:
+        destinations = list(dests or [])
+    if not destinations:
+        raise RuntimeError(f"no destinations found in {dest_file or 'the given --dest option(s)'}")
+    return destinations
+
+
+def apply_to_destinations(destinations, auth, entries, dry_run):
+    exit_code = 0
+    for index, dest in enumerate(destinations):
+        if len(destinations) > 1:
+            if index:
+                print()
+            print(f"=== destination: {dest} ===")
+        # Each destination gets its own copy: the plugin "source" rewrite mutates
+        # the entry values in place and the host differs per destination.
+        try:
+            exit_code |= write_dest(dest, auth, copy.deepcopy(entries), dry_run)
+        except (OSError, RuntimeError) as error:
+            print(f"[ERROR] {error}", file=sys.stderr)
+            exit_code = 1
+    return exit_code
+
+
+def write_dest(dest, auth, entries, dry_run):
+    if not is_url(dest):
+        if dry_run:
+            print(f"[DRY]   would write {len(entries)} entries to {dest}")
+            return 0
+        with open(dest, "w", encoding="utf-8") as handle:
+            json.dump(entries, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+        print(f"[OK]    wrote {len(entries)} entries to {dest}")
+        return 0
+
+    exit_code = 0
+    if any(label.startswith("capture/") for label in entries):
+        try:
+            ensure_capture_data_entry_forms(dest, auth, dry_run)
+        except RuntimeError as error:
+            print(f"[ERROR] {error}", file=sys.stderr)
+            exit_code = 1
+
+    for label, value in entries.items():
+        namespace, key = label.split("/", 1)
+        rewritten = rewrite_plugin_sources(value, dest)
+        if rewritten:
+            host = urllib.parse.urlsplit(dest)
+            print(f"[INFO]  {label}: pointed {rewritten} plugin source URL(s) at "
+                  f"{host.scheme}://{host.netloc}")
+        if dry_run:
+            print(f"[DRY]   {label}: would be written to {dest}")
+            continue
+        try:
+            action = write_entry(dest, auth, namespace, key, value)
+            print(f"[OK]    {label}: {action} on {dest}")
+        except RuntimeError as error:
+            print(f"[ERROR] {label}: {error}", file=sys.stderr)
+            exit_code = 1
+    return exit_code
 
 
 def ensure_capture_data_entry_forms(base_url, auth, dry_run):
@@ -209,8 +259,7 @@ def ensure_capture_data_entry_forms(base_url, auth, dry_run):
         print(f"[DRY]   {label}: would be created if missing (PUT empty object)")
         return
 
-    check_url = datastore_url(base_url, namespace, key)
-    status, payload = send(build_request(check_url, auth, "GET"))
+    status, payload = send(build_request(datastore_url(base_url, namespace, key), auth, "GET"))
     if status == 200:
         print(f"[OK]    {label}: already present on destination")
         return
@@ -246,7 +295,7 @@ def rewrite_plugin_sources(value, base_url):
          "source": "http://origin-host/api/apps/OCBA-.../plugin.html"}
 
     The host in that URL is the instance the config was created on, so it has to
-    be swapped for the destination host on every import/migrate.
+    be swapped for the destination host on every write to an instance.
     Returns the number of URLs rewritten."""
     target = urllib.parse.urlsplit(base_url)
     count = 0
@@ -273,145 +322,33 @@ def rewrite_plugin_sources(value, base_url):
     return count
 
 
-def collect_from_instance(base_url, auth):
-    """Read every configured entry from an instance.
+def main():
+    args = parse_args()
 
-    Returns (entries, exit_code) where entries maps "namespace/key" to its
-    value; keys missing on the instance are skipped."""
-    entries = {}
-    exit_code = 0
-    for namespace, key in DATASTORE_ENTRIES:
-        label = f"{namespace}/{key}"
-        try:
-            value = fetch_entry(base_url, auth, namespace, key)
-        except RuntimeError as error:
-            print(f"[ERROR] {label}: {error}", file=sys.stderr)
-            exit_code = 1
-            continue
-        if value is None:
-            print(f"[SKIP]  {label}: not found on source")
-            continue
-        entries[label] = value
-        print(f"[OK]    {label}: read from source")
-    return entries, exit_code
-
-
-def collect_from_file(path):
-    with open(path, encoding="utf-8") as dump_file:
-        data = json.load(dump_file)
-    if not isinstance(data, dict):
-        raise RuntimeError(f"{path}: expected a JSON object keyed by 'namespace/key'")
-    known = {f"{namespace}/{key}" for namespace, key in DATASTORE_ENTRIES}
-    entries = {}
-    for label, value in data.items():
-        if label not in known:
-            print(f"[SKIP]  {label}: not a managed datastore entry")
-            continue
-        entries[label] = value
-    return entries
-
-
-def read_urls_file(path):
-    urls = []
-    with open(path, encoding="utf-8") as handle:
-        for raw in handle:
-            line = raw.strip()
-            if line and not line.startswith("#"):
-                urls.append(line)
-    return urls
-
-
-def resolve_destinations(urls, urls_file):
-    """Return the list of destination base URLs from either --url (repeated) or
-    a --urls-file, raising RuntimeError if the result is empty."""
-    destinations = read_urls_file(urls_file) if urls_file else list(urls or [])
-    if not destinations:
-        source = urls_file if urls_file else "the given --url option(s)"
-        raise RuntimeError(f"no destination URLs found in {source}")
-    return destinations
-
-
-def apply_to_destinations(destinations, auth, entries, dry_run):
-    exit_code = 0
-    for index, base_url in enumerate(destinations):
-        if len(destinations) > 1:
-            if index > 0:
-                print()
-            print(f"=== destination: {base_url} ===")
-        # Each destination gets its own copy: the plugin "source" rewrite mutates
-        # the entry values in place, and the host differs per destination.
-        exit_code |= apply_to_instance(base_url, auth, copy.deepcopy(entries), dry_run)
-    return exit_code
-
-
-def apply_to_instance(base_url, auth, entries, dry_run):
-    exit_code = 0
-
-    if any(label.split("/", 1)[0] == "capture" for label in entries):
-        try:
-            ensure_capture_data_entry_forms(base_url, auth, dry_run)
-        except RuntimeError as error:
-            print(f"[ERROR] {error}", file=sys.stderr)
-            exit_code = 1
-
-    for label, value in entries.items():
-        namespace, key = label.split("/", 1)
-        rewritten = rewrite_plugin_sources(value, base_url)
-        if rewritten:
-            host = urllib.parse.urlsplit(base_url)
-            print(
-                f"[INFO]  {label}: pointed {rewritten} plugin source URL(s) "
-                f"at {host.scheme}://{host.netloc}"
-            )
-        if dry_run:
-            print(f"[DRY]   {label}: would be written to destination")
-            continue
-        try:
-            action = write_entry(base_url, auth, namespace, key, value)
-            print(f"[OK]    {label}: {action} on destination")
-        except RuntimeError as error:
-            print(f"[ERROR] {label}: {error}", file=sys.stderr)
-            exit_code = 1
-
-    return exit_code
-
-
-def cmd_export(args):
-    entries, exit_code = collect_from_instance(args.url, args.auth)
-    with open(args.output, "w", encoding="utf-8") as dump_file:
-        json.dump(entries, dump_file, indent=2, ensure_ascii=False)
-        dump_file.write("\n")
-    print(f"[OK]    wrote {len(entries)} entries to {args.output}")
-    return exit_code
-
-
-def cmd_import(args):
     try:
-        destinations = resolve_destinations(args.urls, args.urls_file)
-        entries = collect_from_file(args.input)
+        destinations = resolve_destinations(args.dests, args.dest_file)
+    except (OSError, RuntimeError) as error:
+        print(f"[ERROR] {error}", file=sys.stderr)
+        return 1
+
+    if is_url(args.source) and args.source_auth is None:
+        print("[ERROR] --source-auth is required when --source is a URL", file=sys.stderr)
+        return 1
+    if any(is_url(dest) for dest in destinations) and args.dest_auth is None:
+        print("[ERROR] --dest-auth is required when a destination is a URL", file=sys.stderr)
+        return 1
+
+    try:
+        entries, exit_code = read_source(args.source, args.source_auth)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"[ERROR] {error}", file=sys.stderr)
         return 1
     if not entries:
-        print("[ERROR] no managed datastore entries found in the input file", file=sys.stderr)
+        print("[ERROR] no managed datastore entries found in the source", file=sys.stderr)
         return 1
-    return apply_to_destinations(destinations, args.auth, entries, args.dry_run)
 
-
-def cmd_migrate(args):
-    try:
-        destinations = resolve_destinations(args.dest_urls, args.dest_urls_file)
-    except (OSError, RuntimeError) as error:
-        print(f"[ERROR] {error}", file=sys.stderr)
-        return 1
-    entries, exit_code = collect_from_instance(args.source_url, args.source_auth)
     exit_code |= apply_to_destinations(destinations, args.dest_auth, entries, args.dry_run)
     return exit_code
-
-
-def main():
-    args = parse_args()
-    return args.func(args)
 
 
 if __name__ == "__main__":
