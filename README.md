@@ -64,51 +64,9 @@ yarn build
 
         The plugin authority is: "OCBA Capture Customize Layout Plugin app".
 
-#### Migrate Plugin configuration to a new Instance
+#### Deploying to Multiple Instances
 
-To assist deploying the plugin to multiple instances without repeating the **Tracker Plugin Configurator** and **Datastore Management** steps manually use the `migrate-datastores.py` script in the utils folder.
-
-`--source` and `--dest` are each either a DHIS2 base URL or a path to a JSON file, so a single command covers every case:
-- Migrate (instance -> instance(s)): read from the configured instance and post to the destination instance(s).
-- Export (instance -> file) then Import (file -> instance(s)): use this when the source and destination cannot reach each other directly (behind a VPN, not exposed to the internet, ...).
-
-Please note that:
-- The user still needs to install the Tracker Plugin Configurator app (the plugin itself can be installed with `--install-zip`, see below).
-- The script does not update the namespace sharing settings.
-- The destination instance(s) Tracker Plugin Configurator settings will be overwritten.
-- `--dry-run` reports what would be written to URL destinations without touching them.
-- Multiple destinations can be specified either via repeated `--dest` options or via `--dest-file FILE` where `FILE` contains one URL (or file path) per line and allows skipping lines by adding a `#` at the start.
-- `--source-auth` / `--dest-auth` (`username:password`) are only required when the corresponding side is a URL.
-- `--install-zip PATH` uploads a plugin build ZIP to each URL destination (`POST /api/apps`) before writing the datastore, so the plugin app is in place before the config that references it. The destination credentials need the authority to manage apps.
-- The script has a `--help` option explaining how to use it: `python3 migrate-datastores.py --help`.
-
-
-```sh
-# Migrate: instance -> instance(s)
-python3 migrate-datastores.py \
-    --source https://source.instance.org --source-auth admin:district \
-    --dest https://dest.instance.org --dest-auth admin:district
-```
-
-```sh
-# Export: instance -> file
-python3 migrate-datastores.py \
-    --source https://source.instance.org --source-auth admin:district \
-    --dest datastore-export.json
-
-# Import: file -> instance(s)
-python3 migrate-datastores.py \
-    --source datastore-export.json \
-    --dest https://dest.instance.org --dest-auth admin:district
-```
-
-```sh
-# Migrate and also install the plugin build on the destination(s)
-python3 migrate-datastores.py \
-    --source https://source.instance.org --source-auth admin:district \
-    --dest https://dest.instance.org --dest-auth admin:district \
-    --install-zip "build/bundle/OCBA Capture Customize Layout Plugin-1.0.0.zip"
-```
+To deploy the plugin and/or its datastore configuration to one or more DHIS2 instances without repeating the install steps manually, see [utils/README.md](utils/README.md) for the `migrate-datastores.py` script. The `config.json` file has an entry for the plugin.
 
 ### Development
 
