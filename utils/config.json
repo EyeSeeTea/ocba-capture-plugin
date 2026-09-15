@@ -1,0 +1,14 @@
+{
+  "plugins": {
+    "ocba-capture-customize-layout": {
+      "name": "OCBA Capture Customize Layout Plugin",
+      "entries": [
+        "ocba-capture-customise-layout-plugin/settings",
+        "capture/enrollmentEventEditLayout",
+        "capture/enrollmentEventNewLayout",
+        "capture/enrollmentOverviewLayout"
+      ],
+      "bootstrapKeys": [{ "key": "capture/dataEntryForms", "value": {} }]
+    }
+  }
+}

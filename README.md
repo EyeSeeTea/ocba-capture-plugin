@@ -64,6 +64,10 @@ yarn build
 
         The plugin authority is: "OCBA Capture Customize Layout Plugin app".
 
+#### Deploying to Multiple Instances
+
+To deploy the plugin and/or its datastore configuration to one or more DHIS2 instances without repeating the install steps manually, see [utils/README.md](utils/README.md) for the `migrate-plugin.py` script. The `config.json` file has an entry for the plugin.
+
 ### Development
 
 Use: `D2_PASSWORD={password} yarn deploy {instance_url} -u {user}` to build and deploy the plugin to the test DHIS2 instance.
