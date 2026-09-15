@@ -207,7 +207,7 @@ def build_request(url, auth, method, data=None):
 def multipart_file_body(field_name, filename, content, content_type="application/octet-stream"):
     """Encode a single-file multipart/form-data body (the stdlib equivalent of
     `curl -F field=@file`). Returns (content_type_header, body)."""
-    boundary = "----migrate-datastores-" + uuid.uuid4().hex
+    boundary = "----migrate-plugin-" + uuid.uuid4().hex
     body = b"".join([
         f"--{boundary}\r\n".encode(),
         f'Content-Disposition: form-data; name="{field_name}"; filename="{filename}"\r\n'.encode(),

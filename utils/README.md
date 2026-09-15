@@ -1,6 +1,6 @@
 # Migrate plugin configuration to a new instance
 
-To assist deploying a plugin (and/or its datastore configuration) to multiple instances without repeating the install steps manually use the `migrate-datastores.py` script.
+To assist deploying a plugin (and/or its datastore configuration) to multiple instances without repeating the install steps manually use the `migrate-plugin.py` script.
 
 ## Plugin config (`config.json`)
 
@@ -35,33 +35,33 @@ Please note that:
 - `--dry-run` reports what would be written/installed, touching neither the destination instances nor `--export-file`.
 - Any `entries` listed in the plugin's `config.json` block are overwritten on the destination(s) without confirmation, use `--dry-run` to confirm that the changes are correct before committing to a real run.
 - `--install-plugin PATH` uploads a plugin build ZIP to each `--dest-urls` instance (`POST /api/apps`) before writing the datastore, so the plugin app is in place before the config that references it. Requires `--dest-urls` (nothing to install it on otherwise) and the destination credentials need the authority to manage apps.
-- The script has a `--help` option explaining the options: `python3 migrate-datastores.py --help`.
+- The script has a `--help` option explaining the options: `python3 migrate-plugin.py --help`.
 
 ## Examples
 
 ```sh
 # Migrate: instance -> instance(s)
 echo https://dest.instance.org > destinations.txt
-python3 migrate-datastores.py \
+python3 migrate-plugin.py \
     --source https://source.instance.org --source-auth admin:district \
     --dest-urls destinations.txt --dest-auth admin:district
 ```
 
 ```sh
 # Export: instance -> file
-python3 migrate-datastores.py \
+python3 migrate-plugin.py \
     --source https://source.instance.org --source-auth admin:district \
     --export-file datastore-export.json
 
 # Import: file -> instance(s)
-python3 migrate-datastores.py \
+python3 migrate-plugin.py \
     --source datastore-export.json \
     --dest-urls destinations.txt --dest-auth admin:district
 ```
 
 ```sh
 # Migrate and also install the plugin build on the destination(s)
-python3 migrate-datastores.py \
+python3 migrate-plugin.py \
     --source https://source.instance.org --source-auth admin:district \
     --dest-urls destinations.txt --dest-auth admin:district \
     --install-plugin "build/bundle/plugin-build.zip"
@@ -69,7 +69,7 @@ python3 migrate-datastores.py \
 
 ```sh
 # Install the plugin build only, no datastore migration (no --source, no config.json needed)
-python3 migrate-datastores.py \
+python3 migrate-plugin.py \
     --dest-urls destinations.txt --dest-auth admin:district \
     --install-plugin "build/bundle/plugin-build.zip"
 ```

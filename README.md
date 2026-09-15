@@ -66,7 +66,7 @@ yarn build
 
 #### Deploying to Multiple Instances
 
-To deploy the plugin and/or its datastore configuration to one or more DHIS2 instances without repeating the install steps manually, see [utils/README.md](utils/README.md) for the `migrate-datastores.py` script. The `config.json` file has an entry for the plugin.
+To deploy the plugin and/or its datastore configuration to one or more DHIS2 instances without repeating the install steps manually, see [utils/README.md](utils/README.md) for the `migrate-plugin.py` script. The `config.json` file has an entry for the plugin.
 
 ### Development
 
